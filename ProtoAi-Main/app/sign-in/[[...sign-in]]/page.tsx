@@ -141,6 +141,7 @@ export default async function Page() {
               </div>
               <div className="flex w-full flex-col items-center">
                 <SignIn
+                  afterSignInUrl="/sync-user"
                   appearance={{
                     elements: {
                       card: 'shadow-none bg-transparent border-none',
