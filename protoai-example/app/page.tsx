@@ -1,65 +1,141 @@
-import Image from "next/image";
+"use client";
 
-export default function Home() {
+import React, { useState, FormEvent } from "react";
+import Header from "./components/Header";
+import PromptButtons from "./components/PromptButtons";
+import ChatBox from "./components/ChatBox";
+import { Message } from "./components/types";
+
+const Page: React.FC = () => {
+  const [name] = useState<string>("");
+  const [query, setQuery] = useState<string>("");
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [error, setError] = useState<string>("");
+  const [checkPrompt, setCheckPrompt] = useState<boolean>(true); // ✅ moved state, still here
+
+  const handleSend = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!query.trim() || isLoading) return;
+
+    const userMessage: Message = {
+      id: Date.now(),
+      text: query.trim(),
+      from: "user",
+    };
+
+    setMessages((prev) => [...prev, userMessage]);
+    setQuery("");
+    setIsLoading(true);
+    setError("");
+
+    try {
+      // Step 1: Send to Gemini API
+      const response = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          messages: [...messages, userMessage],
+          model: "gemini-2.5-flash",
+        }),
+      });
+
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Failed to get response");
+
+      let finalText = data.text;
+
+      // Step 2: If toggle is ON → Validate via checkPrompt API
+      if (checkPrompt) {
+        const checkResponse = await fetch("/api/check-prompt", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text: finalText }),
+        });
+
+        const checkData = await checkResponse.json();
+
+        if (!checkResponse.ok) throw new Error(checkData.error || "Validation failed");
+
+        if (!checkData.valid) {
+          // ❌ Not following system prompt
+          finalText =
+            "I'm here to help you with questions about the ThinkAI website. How can I assist you with our website today?";
+        }
+      }
+
+      // Step 3: Add assistant message
+      const assistantMessage: Message = {
+        id: Date.now() + 1,
+        text: finalText,
+        from: "assistant",
+      };
+
+      setMessages((prev) => [...prev, assistantMessage]);
+    } catch (err: any) {
+      console.error("Error:", err);
+      setError(err.message || "Failed to send message");
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: Date.now() + 1,
+          text: `Error: ${err.message || "Failed to get response. Please try again."}`,
+          from: "assistant",
+        },
+      ]);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <main className="min-h-screen bg-neutral-950 text-white font-inter flex flex-col">
+      <div className="w-full max-w-full mx-auto flex flex-col min-h-screen px-4 sm:px-6 py-4 sm:py-6">
+        {/* Top Navbar */}
+        <div className="flex items-center justify-between shrink-0 mb-2 sm:mb-4">
+          <div className="text-gray-300 font-semibold text-lg flex items-center gap-2">
+            ThinkAI
+          </div>
+          <div className="w-8 h-8 bg-neutral-800 rounded-full flex items-center justify-center text-gray-300 font-medium">
+            M
+          </div>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
+
+        {/* Chat Area */}
+        <div className="flex-1 flex flex-col items-center justify-end min-h-0">
+          <div className="w-full max-w-3xl space-y-4 mb-4">
+            <Header userName={name} />
+            <PromptButtons setQuery={setQuery} />
+          </div>
+
+          <div className="w-full max-w-3xl">
+            <ChatBox
+              query={query}
+              setQuery={setQuery}
+              messages={messages}
+              handleSend={handleSend}
+              isLoading={isLoading}
+              checkPrompt={checkPrompt} // ✅ pass state
+              setCheckPrompt={setCheckPrompt} // ✅ pass setter
             />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+            {error && (
+              <div className="mt-2 text-xs text-red-400 font-inter text-center">
+                {error}
+              </div>
+            )}
+
+            <div className="mt-2 sm:mt-3 text-right text-xs text-gray-500 font-inter">
+              Use{" "}
+              <kbd className="px-1 py-0.5 bg-neutral-800 rounded text-gray-400">
+                shift + return
+              </kbd>{" "}
+              for new line
+            </div>
+          </div>
         </div>
-      </main>
-    </div>
+      </div>
+    </main>
   );
-}
+};
+
+export default Page;
