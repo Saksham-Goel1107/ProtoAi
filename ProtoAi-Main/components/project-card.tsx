@@ -64,7 +64,7 @@ export default function ProjectCard({ id, name, description, apiKeyPreview, vali
       </div>
 
       <div className="mt-4 flex gap-2">
-        <Button size="sm" variant="outline" onClick={() => router.push(`/projects/${id}/settings`)}>
+        <Button size="sm" variant="outline" onClick={() => router.push(`/projects/${id}`)}>
           <Settings className="h-3 w-3 mr-1" />
           Settings
         </Button>
