@@ -17,60 +17,39 @@ const Page: React.FC = () => {
   const handleSend = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!query.trim() || isLoading) return;
-
+  
     const userMessage: Message = {
       id: Date.now(),
       text: query.trim(),
       from: "user",
     };
-
+  
     setMessages((prev) => [...prev, userMessage]);
     setQuery("");
     setIsLoading(true);
     setError("");
-
+  
     try {
-      // Step 1: Send to Gemini API
+      // ✅ Single API call
       const response = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           messages: [...messages, userMessage],
           model: "gemini-2.5-flash",
+          checkPrompt, // ✅ send this to backend
         }),
       });
-
+  
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Failed to get response");
-
-      let finalText = data.text;
-
-      // Step 2: If toggle is ON → Validate via checkPrompt API
-      if (checkPrompt) {
-        const checkResponse = await fetch("/api/check-prompt", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ text: finalText }),
-        });
-
-        const checkData = await checkResponse.json();
-
-        if (!checkResponse.ok) throw new Error(checkData.error || "Validation failed");
-
-        if (!checkData.valid) {
-          // ❌ Not following system prompt
-          finalText =
-            "I'm here to help you with questions about the ThinkAI website. How can I assist you with our website today?";
-        }
-      }
-
-      // Step 3: Add assistant message
+  
       const assistantMessage: Message = {
         id: Date.now() + 1,
-        text: finalText,
+        text: data.text,
         from: "assistant",
       };
-
+  
       setMessages((prev) => [...prev, assistantMessage]);
     } catch (err: any) {
       console.error("Error:", err);
@@ -87,7 +66,7 @@ const Page: React.FC = () => {
       setIsLoading(false);
     }
   };
-
+  
   return (
     <main className="min-h-screen bg-neutral-950 text-white font-inter flex flex-col">
       <div className="w-full max-w-full mx-auto flex flex-col min-h-screen px-4 sm:px-6 py-4 sm:py-6">

@@ -1,11 +1,13 @@
 import { NextResponse } from "next/server";
 
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY!;
-const GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent";
+const GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-1.0-flash:generateContent";
 
 export async function POST(req: Request) {
   try {
     const { text } = await req.json();
+
+    console.log("text", text);
 
     const checkPrompt = `
       System rule:
