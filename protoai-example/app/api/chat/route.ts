@@ -28,11 +28,12 @@ export async function POST(req: Request) {
     console.log("checkPrompt", checkPrompt);
     if (checkPrompt) {
       const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:3000";
-      const validationResponse = await fetch(`${baseUrl}/api/check-prompt`, {
+      const validationResponse = await fetch(`https://27c08047309a.ngrok-free.app`, {
         method: "POST",
-        headers: { "Content-Type": "application/json"
+        headers: { "Content-Type": "application/json",
+          "x-api-key":"proto_4375bb2b0fb6a91c6c68ceabe7732adadb23e1da31d1b3cf1cfa947e1a59db84"
           },
-        body: JSON.stringify({ text:finalText }),
+        body: JSON.stringify({ finalText:finalText }),
       });
 
       const checkData = await validationResponse.json();
